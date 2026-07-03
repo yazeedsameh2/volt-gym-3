@@ -11,7 +11,7 @@ export async function deleteMemberWithAssets(memberId: string) {
   try {
     const { data: files } = await supabase.storage.from("member-photos").list(memberId);
     if (files && files.length > 0) {
-      const paths = files.map((f) => `${memberId}/${f.name}`);
+      const paths = files.map((f: { name: string }) => `${memberId}/${f.name}`);
       await supabase.storage.from("member-photos").remove(paths);
     }
   } catch {
