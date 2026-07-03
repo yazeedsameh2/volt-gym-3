@@ -504,7 +504,83 @@ function MembersList() {
               </div>
               <div><Label>Address</Label><Input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} /></div>
               <div><Label>Notes</Label><Textarea value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} /></div>
+
+              {/* Current Membership — updates existing active membership, does NOT create a new one */}
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold text-sm">
+                  <Zap className="w-4 h-4" /> Current Membership
+                </div>
+                {!editMembership.id ? (
+                  <p className="text-sm text-muted-foreground">
+                    This member has no active membership to edit.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <Label>Membership Plan</Label>
+                      <Select
+                        value={editMembership.plan_id}
+                        onValueChange={(v) => setEditMembership({ ...editMembership, plan_id: v })}
+                      >
+                        <SelectTrigger><SelectValue placeholder="Choose a plan" /></SelectTrigger>
+                        <SelectContent>
+                          {allPlans.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name} — {p.duration_days} days{!p.active ? " (inactive)" : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label>Start Date</Label>
+                        <Input
+                          type="date"
+                          value={editMembership.start_date}
+                          onChange={(e) => setEditMembership({ ...editMembership, start_date: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label>Duration</Label>
+                        <div className="mt-1 h-9 flex items-center px-3 rounded-md border border-input bg-muted/40 text-sm">
+                          {editSelectedPlan ? `${editSelectedPlan.duration_days} days` : "—"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <Label>End Date</Label>
+                        <div className="mt-1 h-9 flex items-center px-3 rounded-md border border-input bg-muted/40 text-sm">
+                          {editComputedEnd ? fmtDate(editComputedEnd) : "—"}
+                        </div>
+                      </div>
+                      <div>
+                        <Label>Remaining Days</Label>
+                        <div className="mt-1 h-9 flex items-center px-3 rounded-md border border-input bg-muted/40 text-sm">
+                          {editComputedEnd
+                            ? (editStatusInfo.expired ? "0 days" : `${editStatusInfo.daysLeft} day${editStatusInfo.daysLeft === 1 ? "" : "s"}`)
+                            : "—"}
+                        </div>
+                      </div>
+                      <div>
+                        <Label>Status</Label>
+                        <div className="mt-1 h-9 flex items-center px-2 rounded-md border border-input bg-muted/40">
+                          {editComputedEnd ? (
+                            <Badge className={`border ${statusToneClass[editStatusInfo.tone]}`} variant="outline">
+                              {editStatusInfo.label}
+                            </Badge>
+                          ) : (
+                            <span className="text-sm text-muted-foreground px-1">—</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
+
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditRow(null)} disabled={editSave.isPending}>Cancel</Button>
