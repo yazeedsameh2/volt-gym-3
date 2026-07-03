@@ -176,6 +176,29 @@ function MembersList() {
   });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
+  // Membership edit state (updates the existing active membership — no new record)
+  const [editMembership, setEditMembership] = useState<{
+    id: string | null;
+    plan_id: string;
+    start_date: string;
+  }>({ id: null, plan_id: "", start_date: todayISO() });
+
+  // All plans (active + inactive) for the edit dropdown so we can display and keep
+  // the currently assigned plan even if it has since been deactivated.
+  const { data: allPlans = [] } = useQuery({
+    queryKey: ["plans-all"],
+    queryFn: async () => {
+      const { data } = await supabase.from("membership_plans").select("*").order("duration_days");
+      return (data ?? []) as Plan[];
+    },
+  });
+
+  const editSelectedPlan = allPlans.find((p) => p.id === editMembership.plan_id);
+  const editComputedEnd = editSelectedPlan && editMembership.start_date
+    ? addDays(editMembership.start_date, editSelectedPlan.duration_days)
+    : "";
+  const editStatusInfo = getMembershipStatus(editComputedEnd || undefined, "active");
+
   const openEdit = (m: Member) => {
     setEditRow(m);
     setEditForm({
@@ -187,21 +210,44 @@ function MembersList() {
       emergency_contact: (m as unknown as { emergency_contact: string | null }).emergency_contact ?? "",
       notes: (m as unknown as { notes: string | null }).notes ?? "",
     });
+    const latest = latestByMember.get(m.id);
+    setEditMembership({
+      id: latest?.id ?? null,
+      plan_id: latest?.plan_id ?? "",
+      start_date: latest?.start_date ?? todayISO(),
+    });
   };
 
   const editSave = useMutation({
     mutationFn: async () => {
       if (!editRow) throw new Error("No member selected");
       await updateMemberProfile(editRow.id, editForm);
+      // Update — never insert — the existing active membership.
+      if (editMembership.id && editMembership.plan_id) {
+        const plan = allPlans.find((p) => p.id === editMembership.plan_id);
+        if (!plan) throw new Error("Invalid membership plan");
+        const end_date = addDays(editMembership.start_date, plan.duration_days);
+        const { error } = await supabase
+          .from("memberships")
+          .update({
+            plan_id: plan.id,
+            start_date: editMembership.start_date,
+            end_date,
+          })
+          .eq("id", editMembership.id);
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       toast.success("Member updated");
       setEditRow(null);
       qc.invalidateQueries({ queryKey: ["members"] });
       qc.invalidateQueries({ queryKey: ["member"] });
+      qc.invalidateQueries({ queryKey: ["memberships-latest"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
 
   const editUploadPhoto = async (file: File) => {
     if (!editRow) return;
